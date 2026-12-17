@@ -9,8 +9,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Note } from "./Doodles.jsx";
 import { profile } from "@/data/profile";
 
+const COOLDOWN_MS = 60_000; // one message per minute per visitor
+const COOLDOWN_KEY = "kevsdev-last-send";
+
 export default function Contact() {
-  const [form, setForm] = useState({ name: "", email: "", message: "" });
+  const [form, setForm] = useState({ name: "", email: "", message: "", botcheck: "" });
+  const [sending, setSending] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   async function copyEmail() {
@@ -22,12 +26,57 @@ export default function Contact() {
     }
   }
 
-  function onSubmit(e) {
+  function msLeftInCooldown() {
+    try {
+      const last = Number(localStorage.getItem(COOLDOWN_KEY) || 0);
+      return Math.max(0, COOLDOWN_MS - (Date.now() - last));
+    } catch (e) {
+      return 0; // no localStorage (private window, etc.) - don't block sending over it
+    }
+  }
+
+  async function onSubmit(e) {
     e.preventDefault();
-    const subject = encodeURIComponent(`Hello Kevs, from ${form.name}`);
-    const body = encodeURIComponent(`${form.message}\n\n${form.name}\n${form.email}`);
-    window.location.href = `mailto:${profile.email}?subject=${subject}&body=${body}`;
-    toast("Opening your mail app", { description: `If nothing happens, email ${profile.email} directly.` });
+
+    // honeypot: a real visitor never sees or fills this field, a bot usually does
+    if (form.botcheck) return;
+
+    const waitMs = msLeftInCooldown();
+    if (waitMs > 0) {
+      toast.error("Please wait a bit", { description: `You can send another message in ${Math.ceil(waitMs / 1000)}s.` });
+      return;
+    }
+
+    if (!profile.web3formsKey || profile.web3formsKey.startsWith("YOUR-")) {
+      toast.error("Message form isn't set up yet", { description: `Email me directly at ${profile.email}.` });
+      return;
+    }
+
+    setSending(true);
+    try {
+      const res = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          access_key: profile.web3formsKey,
+          subject: `Portfolio message from ${form.name}`,
+          from_name: form.name,
+          name: form.name,
+          email: form.email,
+          message: form.message,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.message || "Send failed");
+
+      try { localStorage.setItem(COOLDOWN_KEY, String(Date.now())); } catch (err) {}
+      toast.success("Message sent!", { description: "Thanks for reaching out, I'll get back to you soon." });
+      setForm({ name: "", email: "", message: "", botcheck: "" });
+    } catch (err) {
+      toast.error("Couldn't send it", { description: `Please email me directly at ${profile.email}.` });
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -63,7 +112,20 @@ export default function Contact() {
               <Label htmlFor="c-msg">Message</Label>
               <Textarea id="c-msg" required rows={5} value={form.message} onChange={set("message")} placeholder="Tell me about your project" />
             </div>
-            <Button type="submit" size="lg" className="pop">Send message</Button>
+            {/* honeypot: hidden from real visitors with CSS, bots tend to fill every field */}
+            <input
+              type="text"
+              name="botcheck"
+              value={form.botcheck}
+              onChange={set("botcheck")}
+              tabIndex={-1}
+              autoComplete="off"
+              className="absolute left-[-9999px] h-0 w-0 opacity-0"
+              aria-hidden="true"
+            />
+            <Button type="submit" size="lg" className="pop" disabled={sending}>
+              {sending ? "Sending…" : "Send message"}
+            </Button>
           </form>
         </CardContent>
       </Card>

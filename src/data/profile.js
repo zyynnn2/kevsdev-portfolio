@@ -7,6 +7,9 @@ export const profile = {
   location: "Philippines",
   education: "BSIT graduate",
   cv: "/cv.pdf",
+  // Get this free at https://web3forms.com (sign up with your Gmail, it emails you an access key).
+  // It's safe to put in this public file — it's a public "send-to-me" key, not a secret.
+  web3formsKey: "3d52dbea-8c77-4fe7-9423-cff2712a0e20",
   socials: {
     // TODO: replace each link with your own account URL
     github: "https://github.com/zyynnn2",
