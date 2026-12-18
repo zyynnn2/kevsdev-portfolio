@@ -89,6 +89,14 @@ export default function Contact() {
       try { localStorage.setItem(COOLDOWN_KEY, String(Date.now())); } catch (err) {}
       toast.success("Message sent!", { description: "Thanks for reaching out, I'll get back to you soon." });
       setForm({ name: "", email: "", message: "", botcheck: "" });
+
+      // Best-effort confirmation email back to the sender. The message is
+      // already safely delivered above, so this never affects that outcome.
+      fetch("/api/receipt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email }),
+      }).catch(() => {});
     } catch (err) {
       toast.error("Couldn't send it", { description: `Please email me directly at ${profile.email}.` });
     } finally {

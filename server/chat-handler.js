@@ -61,10 +61,12 @@ export async function handleChat(body, env = process.env, meta = {}) {
     return { status: 403, json: { error: "Origin not allowed" } };
   }
 
-  const limit = checkRateLimit(meta.ip, {
+  const limit = checkRateLimit("chat", meta.ip, {
     perMinute: Number(env.CHAT_RATE_LIMIT_PER_MIN) || undefined,
     perDayPerIp: Number(env.CHAT_RATE_LIMIT_PER_DAY_PER_IP) || undefined,
     perDayTotal: Number(env.CHAT_DAILY_CAP) || undefined,
+    message: "Too many messages, slow down a little.",
+    dailyMessage: "You've reached today's chat limit for this AI, please try again tomorrow.",
   });
   if (!limit.ok) {
     return {

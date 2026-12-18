@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Github, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -6,6 +7,103 @@ import { Note, Tape } from "./Doodles.jsx";
 import { projects } from "@/data/projects";
 
 const tilt = ["-rotate-1", "rotate-1", "-rotate-[0.5deg]"];
+const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Card cover: cycles through a project's pictures on its own (crossfade), so
+// visitors see all of them without opening the case file. Pauses on
+// hover/focus and stays on the first picture if the visitor prefers less motion.
+function CardPreview({ p }) {
+  const images = p.images || [];
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (images.length < 2 || paused || reduced()) return;
+    const id = setInterval(() => setActive((a) => (a + 1) % images.length), 2800);
+    return () => clearInterval(id);
+  }, [images.length, paused]);
+
+  if (!images.length) {
+    return (
+      <>
+        <div aria-hidden className="absolute inset-0 opacity-20" style={{ backgroundImage: "repeating-linear-gradient(135deg, #fff 0 1px, transparent 1px 12px)" }} />
+        <p.Icon className="relative h-10 w-10 text-white" aria-hidden />
+      </>
+    );
+  }
+
+  return (
+    <div
+      className="absolute inset-0"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
+      {images.map((src, idx) => (
+        <img
+          key={src}
+          src={src}
+          alt={idx === 0 ? `Screenshot of ${p.title}` : ""}
+          aria-hidden={idx !== 0}
+          loading="lazy"
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${idx === active ? "opacity-100" : "opacity-0"}`}
+        />
+      ))}
+      {images.length > 1 && (
+        <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1" aria-hidden="true">
+          {images.map((src, idx) => (
+            <span key={src} className={`h-1.5 w-1.5 rounded-full transition ${idx === active ? "bg-white" : "bg-white/40"}`} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Gallery({ p }) {
+  const [active, setActive] = useState(0);
+  const images = p.images || [];
+
+  if (!images.length) {
+    return (
+      <div className={`relative grid h-40 place-items-center overflow-hidden rounded-lg bg-gradient-to-br ${p.cover}`}>
+        <div aria-hidden className="absolute inset-0 opacity-20" style={{ backgroundImage: "repeating-linear-gradient(135deg, #fff 0 1px, transparent 1px 12px)" }} />
+        <p.Icon className="relative h-14 w-14 text-white" aria-hidden />
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <img
+        src={images[active]}
+        alt={`Screenshot ${active + 1} of ${p.title}`}
+        loading="lazy"
+        className="max-h-72 w-full rounded-lg border-2 object-cover"
+      />
+      {images.length > 1 && (
+        <ul className="mt-2 flex gap-2">
+          {images.map((src, idx) => (
+            <li key={src}>
+              <button
+                type="button"
+                onClick={() => setActive(idx)}
+                aria-label={`Show screenshot ${idx + 1} of ${p.title}`}
+                aria-current={idx === active}
+                className={`block h-14 w-20 overflow-hidden rounded-md border-2 transition ${
+                  idx === active ? "border-primary" : "border-border opacity-70 hover:opacity-100"
+                }`}
+              >
+                <img src={src} alt="" aria-hidden className="h-full w-full object-cover" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function Folder({ p, i }) {
   return (
@@ -20,8 +118,7 @@ function Folder({ p, i }) {
             <div
               className={`relative grid h-28 place-items-center overflow-hidden rounded-lg bg-gradient-to-br ${p.cover}`}
             >
-              <div aria-hidden className="absolute inset-0 opacity-20" style={{ backgroundImage: "repeating-linear-gradient(135deg, #fff 0 1px, transparent 1px 12px)" }} />
-              <p.Icon className="relative h-10 w-10 text-white" aria-hidden />
+              <CardPreview p={p} />
             </div>
             <div className="space-y-1.5 px-1 pb-1 pt-4">
               <p className="font-hand text-xl leading-none text-primary">{p.kind}</p>
@@ -41,6 +138,7 @@ function Folder({ p, i }) {
             <DialogTitle className="font-display text-2xl font-extrabold">{p.title}</DialogTitle>
             <DialogDescription>{p.desc}</DialogDescription>
           </DialogHeader>
+          <Gallery p={p} />
           <div>
             <p className="mb-2 text-sm text-muted-foreground">Built with</p>
             <ul className="flex flex-wrap gap-1.5">
