@@ -128,7 +128,7 @@ export default function ChatBot() {
               ))}
             </div>
             <form onSubmit={(e) => { e.preventDefault(); send(value); }} className="flex gap-2 px-4 pb-4">
-              <Input ref={inputRef} value={value} onChange={(e) => setValue(e.target.value)} placeholder="Ask something..." aria-label="Your message" autoComplete="off" />
+              <Input ref={inputRef} value={value} onChange={(e) => setValue(e.target.value)} maxLength={500} placeholder="Ask something..." aria-label="Your message" autoComplete="off" />
               <Button type="submit" size="icon" aria-label="Send" disabled={!value.trim() || typing}>
                 <SendHorizontal />
               </Button>

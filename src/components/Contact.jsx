@@ -11,6 +11,10 @@ import { profile } from "@/data/profile";
 
 const COOLDOWN_MS = 60_000; // one message per minute per visitor
 const COOLDOWN_KEY = "kevsdev-last-send";
+const MAX_NAME = 100;
+const MAX_EMAIL = 150;
+const MAX_MESSAGE = 2000;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Contact() {
   const [form, setForm] = useState({ name: "", email: "", message: "", botcheck: "" });
@@ -41,6 +45,19 @@ export default function Contact() {
     // honeypot: a real visitor never sees or fills this field, a bot usually does
     if (form.botcheck) return;
 
+    const name = form.name.trim().slice(0, MAX_NAME);
+    const email = form.email.trim().slice(0, MAX_EMAIL);
+    const message = form.message.trim().slice(0, MAX_MESSAGE);
+
+    if (!name || !message) {
+      toast.error("Please fill in your name and message.");
+      return;
+    }
+    if (!EMAIL_RE.test(email)) {
+      toast.error("That email address doesn't look right.");
+      return;
+    }
+
     const waitMs = msLeftInCooldown();
     if (waitMs > 0) {
       toast.error("Please wait a bit", { description: `You can send another message in ${Math.ceil(waitMs / 1000)}s.` });
@@ -59,11 +76,11 @@ export default function Contact() {
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
           access_key: profile.web3formsKey,
-          subject: `Portfolio message from ${form.name}`,
-          from_name: form.name,
-          name: form.name,
-          email: form.email,
-          message: form.message,
+          subject: `Portfolio message from ${name}`,
+          from_name: name,
+          name,
+          email,
+          message,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -101,16 +118,16 @@ export default function Contact() {
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="c-name">Name</Label>
-                <Input id="c-name" required value={form.name} onChange={set("name")} autoComplete="name" placeholder="Your name" />
+                <Input id="c-name" required maxLength={MAX_NAME} value={form.name} onChange={set("name")} autoComplete="name" placeholder="Your name" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="c-email">Email</Label>
-                <Input id="c-email" type="email" required value={form.email} onChange={set("email")} autoComplete="email" placeholder="you@example.com" />
+                <Input id="c-email" type="email" required maxLength={MAX_EMAIL} value={form.email} onChange={set("email")} autoComplete="email" placeholder="you@example.com" />
               </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="c-msg">Message</Label>
-              <Textarea id="c-msg" required rows={5} value={form.message} onChange={set("message")} placeholder="Tell me about your project" />
+              <Textarea id="c-msg" required rows={5} maxLength={MAX_MESSAGE} value={form.message} onChange={set("message")} placeholder="Tell me about your project" />
             </div>
             {/* honeypot: hidden from real visitors with CSS, bots tend to fill every field */}
             <input

@@ -35,7 +35,18 @@ What the assistant knows is in `server/knowledge.js` (edit it when your projects
 Behaviour you should know about:
 - Commands like "flip the badge", "swing it", "dark mode" / "light mode" run instantly in the browser and don't use the AI. Section questions ("show me projects") also scroll you there.
 - If the AI can't be reached (no key, rate limit, offline), the bubble quietly falls back to the quick answers in `src/lib/botBrain.js`, and its header shows "quick-answer mode".
-- Free models have rate limits and the endpoint is public, so a determined visitor could use up your quota. Replies are capped at 300 tokens and 10 messages of history; add rate limiting on your host if it becomes a problem.
+
+## Security
+
+- **The OpenRouter key never reaches the browser.** It's read from `OPENROUTER_API_KEY` only inside `server/chat-handler.js`, which runs server-side (Vercel/Netlify function, or Vite's dev middleware). It is never in a `VITE_` variable or in `src/`.
+- **`/api/chat` is rate-limited** (`server/rate-limit.js`): a cap per minute per visitor, a daily cap per visitor, and a sitewide daily cap, so a spammy visitor — or someone hitting the raw URL directly — can't burn through your free OpenRouter quota. Defaults are sane; override with `CHAT_RATE_LIMIT_PER_MIN`, `CHAT_RATE_LIMIT_PER_DAY_PER_IP`, `CHAT_DAILY_CAP` if needed. This is in-memory and best-effort (serverless instances can restart), not a hard guarantee under sustained distributed abuse — it's the right-sized protection for a personal site.
+- **Requests are validated and capped** before they're used: message count, message length, and total payload size are all capped server-side (not just trusted from the browser), and malformed JSON is rejected cleanly.
+- **Origin check**: once you set `SITE_URL`, `/api/chat` rejects requests whose browser Origin doesn't match your site (soft-fails open if the header is missing, so it never blocks legitimate same-origin use).
+- **The contact form** (Web3Forms) has a honeypot field, a client-side cooldown, and length/format checks on name, email and message before it ever sends.
+- **Security headers** (`vercel.json` / `netlify.toml`): a Content-Security-Policy, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and HSTS are set on every response. These only apply once deployed (Vercel/Netlify), not during `npm run dev`/`preview`.
+- **No `dangerouslySetInnerHTML`/`innerHTML` anywhere.** Chat replies and form input are rendered as plain React text, so they can't execute as HTML/JS even if someone pastes markup into the chat or the form.
+- The Web3Forms key in `src/data/profile.js` is **meant** to be public (it's a "deliver to me" address, not a secret) — don't confuse it with the OpenRouter key.
+- Keep `.env` out of git (it already is, via `.gitignore`). If a real secret ever gets committed or pasted somewhere public, rotate it (delete + recreate the key at the provider) rather than just removing the file — deleting history doesn't undo an exposure.
 
 ## What's in it
 

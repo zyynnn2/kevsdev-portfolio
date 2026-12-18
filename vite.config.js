@@ -13,9 +13,15 @@ function chatApi(env) {
     for await (const c of req) chunks.push(c);
     let body = {};
     try { body = JSON.parse(Buffer.concat(chunks).toString() || "{}"); } catch (e) {}
-    const { status, json } = await handleChat(body, env);
+    const meta = {
+      ip: (req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").toString().split(",")[0].trim(),
+      origin: req.headers.origin,
+      referer: req.headers.referer,
+    };
+    const { status, json, headers } = await handleChat(body, env, meta);
     res.statusCode = status;
     res.setHeader("Content-Type", "application/json");
+    if (headers) for (const [k, v] of Object.entries(headers)) res.setHeader(k, v);
     res.end(JSON.stringify(json));
   };
   return {
